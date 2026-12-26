@@ -16,7 +16,7 @@ define Package/luci-app-check-hosts
   SECTION:=luci
   CATEGORY:=LuCI
   SUBMENU:=3. Applications
-  TITLE:=LuCI support for check-hosts
+  TITLE:=Anchor (锚定) - LuCI web UI for check-hosts
   URL:=https://github.com/938134/check_hosts
   DEPENDS:=+luci-base +check-hosts
   PKGARCH:=all

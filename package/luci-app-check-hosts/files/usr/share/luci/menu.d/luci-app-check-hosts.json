@@ -1,6 +1,6 @@
 {
   "admin/services/check-hosts": {
-    "title": "Check Hosts",
+    "title": "Anchor · 锚定",
     "order": 50,
     "action": {
       "type": "view",

@@ -1,6 +1,6 @@
-# check-hosts
+# Anchor / 锚定（check-hosts）
 
-**境内出口探测 + 国内段优先**：在**境内出口网络**（软路由 / iStoreOS / PVE / 任意境内 Linux）上，
+**境内出口 SNI 实测 + 国内段优先，把可达 IP 锚定进 hosts**：在**境内出口网络**（软路由 / iStoreOS / PVE / 任意境内 Linux）上，
 对 GFW SNI 层拦截的域名（GitHub 域名族、TMDB、Telegram、微信、豆瓣等）做 DoH 取池 + 真实
 HTTPS 握手，按**国内实测稳定段**优先选 IP，产出**国内可用**的 DNS rebind 规则（`<IPv4> <FQDN>`）。
 
@@ -57,7 +57,7 @@ sh rebind.sh [输出文件]   # 默认输出 /usr/share/check-hosts/hosts
 | 包 | 作用 |
 |---|---|
 | `check-hosts` | 探测脚本 `/usr/bin/check-hosts`、init `/etc/init.d/check_hosts`、UCI `/etc/config/check_hosts`；依赖仅 `curl` |
-| `luci-app-check-hosts` | LuCI 网页入口（Services ▸ Check Hosts）：域名列表、运行周期、立即运行 + 实时日志；依赖 `+luci-base +check-hosts` |
+| `luci-app-check-hosts` | LuCI 网页入口（Services ▸ Anchor · 锚定）：域名列表、运行周期、立即运行 + 实时日志；依赖 `+luci-base +check-hosts` |
 
 UCI 只暴露两项：`schedule`（`6h` / `12h` / `daily` / `weekly` / `manual`）与 `domains` list。
 其余均为脚本内置默认逻辑：优先国内段、写 hosts 文件、无可达 IP 沿用上次、`scores=3`、`timeout=8s`、
@@ -69,7 +69,7 @@ UCI 只暴露两项：`schedule`（`6h` / `12h` / `daily` / `weekly` / `manual`�
 apk -U add curl
 # 从 GitHub Release 下载 check-hosts-<ver>-r1.apk 与 luci-app-check-hosts-<ver>-r1.apk 后:
 apk -U add check-hosts-*.apk luci-app-check-hosts-*.apk
-# 浏览器打开 http://10.10.10.1 → Services ▸ Check Hosts
+# 浏览器打开 http://10.10.10.1 → Services ▸ Anchor · 锚定
 /etc/init.d/check_hosts run   # 命令行等价操作(装包时已后台跑过一次)
 ```
 

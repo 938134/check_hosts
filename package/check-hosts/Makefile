@@ -16,7 +16,7 @@ endef
 define Package/check-hosts
   SECTION:=net
   CATEGORY:=Network
-  TITLE:=DNS rebind for GFW-SNI-blocked domains (CN-first)
+  TITLE:=Anchor (锚定) - CN-reachable hosts via SNI probe (check-hosts)
   URL:=https://github.com/938134/check_hosts
   DEPENDS:=+curl
   PKGARCH:=all

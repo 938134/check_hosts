@@ -108,9 +108,9 @@ return view.extend({
 		}, '重置');
 
 		const body = E('div', { class: 'cbi-map' }, [
-			E('div', { class: 'cbi-title' }, 'Check Hosts'),
+			E('div', { class: 'cbi-title' }, 'Anchor 锚定'),
 			E('p', { style: 'color:var(--muted-foreground);margin:0 0 16px' },
-				'境内出口 DNS 探测 · 产出 hosts 文件 · 与 AdGuard Home 无关'),
+				'境内出口 SNI 实测 · 锚定可达 IP 到 hosts · 与 AdGuard Home 无关'),
 			secDomains,
 			secSchedule,
 			secRun,

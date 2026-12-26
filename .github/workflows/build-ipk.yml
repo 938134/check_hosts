@@ -1,12 +1,12 @@
 name: build-ipk
 
-# 用官方 OpenWrt SDK 容器自动编译 check-hosts 的 IPK。
+# 用官方 OpenWrt SDK 容器自动编译 Anchor (check-hosts) 的 apk。
+# 只在打 v* tag 或手动触发时构建,避免同一 commit 推 main + 推 tag 跑两遍。
 # 注意:这里只负责"编译打包",不负责生成 hosts —— hosts 必须由境内出口(软路由/PVE)跑
 # rebind.sh 生成,境外 CI 无法判定国内可达性(详见 README)。
 
 on:
   push:
-    branches: [main]
     tags: ['v*']
   workflow_dispatch:
 
