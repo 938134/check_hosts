@@ -1,4 +1,6 @@
-# Anchor / 锚定
+> **⚠️ 本项目已迁移至 [938134/anchor](https://github.com/938134/anchor)**（版本从 `0.1.0` 起，改为单文件 `.run` 自解压安装器）。本仓库已归档，仅作历史留存，不再维护。
+
+# Anchor / 锚定（已归档，见上方迁移说明）
 
 **境内出口 SNI 实测 + 国内段优先，把可达 IP 锚定进 hosts**：在**境内出口网络**（软路由 / iStoreOS / PVE / 任意境内 Linux）上，
 对 GFW SNI 层拦截的域名（GitHub 域名族、TMDB、Telegram、微信、豆瓣等）做 DoH 取池 + 真实
