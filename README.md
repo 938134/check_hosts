@@ -22,6 +22,9 @@
 
 ## 使用
 
+**必须在你的本地出口网络运行**（iStoreOS / PVE / 家里任意出口机器）。脚本的价值在于探测
+「你家到 GitHub 的真实可达性」；若放在境外机器或 CI 上跑，探出的 IP 对国内毫无意义。
+
 ```bash
 sh rebind.sh [输出文件]   # 默认输出 ./hosts
 ```
@@ -47,11 +50,6 @@ sh rebind.sh /etc/AdGuardHome/dns_rebind_hosts.txt   # ADG 原生 rebind 文件
 
 > ⚠️ 不要用 ADG 的「外部 rebind 列表 URL」指向 `raw.githubusercontent.com` —— 该域 SNI 全被拦，
 > ADG 自己也拉不到。本地生成 + 本地文件落地才是闭环。
-
-## CI
-
-`.github/workflows/main.yml` 每小时运行一次，结果写入 `hosts` 并自动提交。
-注意：CI 跑在境外 VM，**其产物仅作展示/参考**，国内生效请以本机 `sh rebind.sh` 的输出为准。
 
 ## 已知边界
 
