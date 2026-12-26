@@ -25,14 +25,14 @@ endef
 define Package/check-hosts/description
 	Probes SNI-blocked domains (GitHub family, TMDB, Telegram, WeChat, etc.)
 	from the local (CN) egress, prefers CN-stable IP segments and writes
-	DNS rebind rules (<IPv4> <FQDN>) for AdGuard Home.
+	DNS rebind rules (<IPv4> <FQDN>) to /usr/share/check-hosts/hosts.
 
 	Must run on a CN egress: overseas CI cannot decide which IP is
 	reachable inside CN and only yields unusable segments.
 
-	Configurable via UCI /etc/config/check_hosts: domains list, output
-	path, probe scores, timeout. A cron entry is installed on package
-	install and removed on uninstall.
+	No dependency on AdGuard Home. Configurable via UCI
+	/etc/config/check_hosts (domains list and schedule). A cron entry is
+	installed on package install and removed on uninstall.
 endef
 
 define Package/check-hosts/conffiles

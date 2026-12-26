@@ -1,0 +1,13 @@
+{
+  "admin/services/check-hosts": {
+    "title": "Check Hosts",
+    "order": 50,
+    "action": {
+      "type": "view",
+      "path": "check-hosts/status"
+    },
+    "depends": {
+      "acl": ["luci-app-check-hosts"]
+    }
+  }
+}

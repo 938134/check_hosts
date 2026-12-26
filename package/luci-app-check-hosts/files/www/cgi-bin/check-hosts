@@ -1,0 +1,94 @@
+#!/bin/sh
+# check-hosts LuCI CGI 后端 (uhttpd): config / status / run / save
+# 仅操作 UCI check_hosts 与 /tmp/check_hosts.{log,status},不触碰 AdGuard Home
+
+PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+export PATH
+
+ACT="${QUERY_STRING#*action=}"
+ACT="${ACT%%&*}"
+[ -n "$ACT" ] || ACT=status
+
+printf 'Content-Type: application/json; charset=utf-8\n\n'
+
+json_str() {
+	# 去掉 JSON 危险字符,保留可读日志文本
+	printf '%s' "$1" | tr -d '"\\\r\n'
+}
+
+case "$ACT" in
+config)
+	_sch=$(uci -q get check_hosts.main.schedule 2>/dev/null)
+	[ -n "$_sch" ] || _sch=6h
+	_out="/usr/share/check-hosts/hosts"
+	_o=$(uci -q get check_hosts.main.output 2>/dev/null)
+	[ -n "$_o" ] && _out="$_o"
+	printf '{"schedule":"%s","output":"%s","domains":[' "$_sch" "$(json_str "$_out")"
+	_first=1
+	for _d in $(uci -q get check_hosts.main.domains 2>/dev/null); do
+		[ "$_first" -eq 1 ] || printf ','
+		printf '"%s"' "$(json_str "$_d")"
+		_first=0
+	done
+	printf ']}\n'
+	;;
+
+status)
+	_st=$(cat /tmp/check_hosts.status 2>/dev/null)
+	[ -n "$_st" ] || _st="idle 0 0"
+	set -- $_st
+	_state=$1; _done=${2:-0}; _total=${3:-0}
+	_ok=$(grep -c '] OK ' /tmp/check_hosts.log 2>/dev/null || true)
+	[ -n "$_ok" ] || _ok=0
+	printf '{"state":"%s","done":%s,"total":%s,"ok":%s,"log":[' "$_state" "$_done" "$_total" "$_ok"
+	_first=1
+	if [ -f /tmp/check_hosts.log ]; then
+		while IFS= read -r _line; do
+			[ -n "$_line" ] || continue
+			[ "$_first" -eq 1 ] || printf ','
+			printf '"%s"' "$(json_str "$_line")"
+			_first=0
+		done < /tmp/check_hosts.log
+	fi
+	printf ']}\n'
+	;;
+
+run)
+	# 后台起探测,立即返回;状态与日志由 /tmp/check_hosts.* 驱动
+	( /etc/init.d/check_hosts run >/dev/null 2>&1 ) &
+	printf '{"started":true}\n'
+	;;
+
+save)
+	BODY=""
+	[ "$REQUEST_METHOD" = "POST" ] && read -r BODY
+	_sch=$(printf '%s' "$BODY" | sed -n 's/.*schedule=\([^&]*\).*/\1/p')
+	_b64=$(printf '%s' "$BODY" | sed -n 's/.*domains=\([^&]*\).*/\1/p')
+	# base64 中仅 + / = 会被 URL 编码,直接还原这三字符即可
+	_b64=$(printf '%s' "$_b64" | sed 's/%2B/+/g; s/%2b/+/g; s/%2F/\//g; s/%2f/\//g; s/%3D/=/g; s/%3d/=/g')
+	case "$_sch" in
+		6h|12h|daily|weekly|manual) ;;
+		*) _sch=6h ;;
+	esac
+	_tmp="${TMPDIR:-/tmp}/check_hosts.domains.$$"
+	printf '%s' "$_b64" | base64 -d > "$_tmp" 2>/dev/null || : > "$_tmp"
+	uci -q set check_hosts.main.schedule="$_sch"
+	uci -q delete check_hosts.main.domains
+	while IFS= read -r _line; do
+		_line=$(printf '%s' "$_line" | tr -d '\r')
+		case "$_line" in
+			''|'#'*) continue ;;
+			*[!a-zA-Z0-9._-]*) continue ;;
+		esac
+		uci -q add_list check_hosts.main.domains="$_line"
+	done < "$_tmp"
+	uci commit check_hosts
+	/etc/init.d/check_hosts restart >/dev/null 2>&1
+	rm -f "$_tmp"
+	printf '{"saved":true,"schedule":"%s"}\n' "$_sch"
+	;;
+
+*)
+	printf '{"error":"unknown action"}\n'
+	;;
+esac
