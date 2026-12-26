@@ -59,23 +59,26 @@ sh rebind.sh /etc/AdGuardHome/dns_rebind_hosts.txt   # ADG 原生 rebind 文件
 > ⚠️ 不要用 ADG 的「外部 rebind 列表 URL」指向 `raw.githubusercontent.com` —— 该域 SNI 全被拦，
 > ADG 自己也拉不到。本地生成 + 本地文件落地才是闭环。
 
-## 发布形态：iStoreOS / OpenWrt IPK 包
+## 发布形态：iStoreOS / OpenWrt 包（apk / ipk）
 
 仓库带 `package/check-hosts`（OpenWrt 包，`PKGARCH=all` 纯 shell），**GitHub Actions 自动编译**：
-`.github/workflows/build-ipk.yml` 用官方 `openwrt/gh-action-sdk` SDK 容器出 `.ipk`，打 `v*` tag 时
-自动附加到 **GitHub Release**。CI 只负责打包，**不生成 hosts**（境内出口才可判国内可达性）。
+`.github/workflows/build-ipk.yml` 用官方 `openwrt/gh-action-sdk` SDK 容器出包（`ARCH=x86_64-openwrt-25.12`），
+打 `v*` tag 时自动附加到 **GitHub Release**。CI 只负责打包，**不生成 hosts**（境内出口才可判国内可达性）。
+
+> 包格式：**OpenWrt 25.12 起包管理器由 opkg 切到 apk**，产物为 `.apk`（`apk -U add` 安装）；
+> 24.10 及更早为 `.ipk`（`opkg install`，24.10 已于 2026-09 EOL）。本仓库按 25.12（apk）出包。
 
 包内置：`/etc/config/check_hosts`（UCI：域名/输出/次数/超时/cron/ADG 集成）、
 `/etc/init.d/check_hosts`（装好注册 crontab + 立即探测一次）、`/usr/bin/check-hosts`（探测脚本）。
-依赖仅 `curl`（awk/sed/tr/sort/date 等走 busybox）。`PKGARCH=all`，同一 .ipk 通用于
+依赖仅 `curl`（awk/sed/tr/sort/date 等走 busybox）。`PKGARCH=all`（noarch），同一包通用于
 `x86_64` / `aarch64_cortex-a53` / `mipsel_24kc` 等全架构。
 
-安装（在软路由上）：
+安装（25.12 软路由上）：
 
 ```bash
-opkg update && opkg install curl
-# 从 GitHub Release 下载 check-hosts_<ver>-1_all.ipk 后:
-opkg install check-hosts_*.ipk
+apk -U add curl
+# 从 GitHub Release 下载 check-hosts_<ver>-1_all.apk 后:
+apk -U add check-hosts_*.apk
 uci show check_hosts        # 查看默认配置,可按需改
 /etc/init.d/check_hosts run # 立即手动跑一次(装包时已自动跑过)
 ```

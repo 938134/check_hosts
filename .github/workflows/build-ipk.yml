@@ -22,30 +22,35 @@ jobs:
       - name: Sync probe script into package
         run: cp rebind.sh package/check-hosts/files/usr/bin/check-hosts
 
-      # 用官方 OpenWrt SDK 容器编译;PKGARCH:=all,任意架构 SDK 均可,产物为 all 架构
+      # 用官方 OpenWrt SDK 容器编译;PKGARCH:=all(noarch),任意架构 SDK 均可,产物为 noarch。
+      # 25.12 起 OpenWrt 已从 opkg 切到 apk,产物为 .apk;用 25.12 SDK 与用户路由版本一致。
       - name: Build IPK via OpenWrt SDK
         uses: openwrt/gh-action-sdk@main
         env:
-          ARCH: x86_64-openwrt-24.10
+          ARCH: x86_64-openwrt-25.12
           PACKAGES: check-hosts
 
-      - name: List built ipk
+      - name: List built package
         run: |
-          find bin -name '*.ipk' -print 2>/dev/null || true
+          find bin -name '*.apk' -o -name '*.ipk' 2>/dev/null || true
           echo "--- packages dir ---"
-          ls -la bin/packages/*/packages/ 2>/dev/null || true
+          find bin -type d -name packages 2>/dev/null || true
 
-      - name: Upload IPK artifact
+      - name: Upload package artifact
         uses: actions/upload-artifact@v4
         with:
-          name: check-hosts-ipk
-          path: bin/packages/**/*.ipk
+          name: check-hosts-package
+          path: |
+            bin/packages/**/*.apk
+            bin/packages/**/*.ipk
           if-no-files-found: error
 
-      # 打 tag (v*) 时附加到 GitHub Release,供 opkg install 直装
-      - name: Attach ipk to release
+      # 打 tag (v*) 时附加到 GitHub Release,供 apk/opkg 直装
+      - name: Attach package to release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: bin/packages/**/*.ipk
+          files: |
+            bin/packages/**/*.apk
+            bin/packages/**/*.ipk
           generate_release_notes: true

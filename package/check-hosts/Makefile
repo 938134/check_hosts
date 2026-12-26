@@ -8,6 +8,11 @@ PKG_MAINTAINER:=938134 <938134@users.noreply.github.com>
 
 include $(INCLUDE_DIR)/package.mk
 
+# 纯 files 包(无源码):必须置空,否则默认 Build/Compile 会在无 Makefile 的
+# PKG_BUILD_DIR 里跑 make 而报错(实测 CI 中 compile 0.2s 即失败)
+define Build/Compile
+endef
+
 define Package/check-hosts
   SECTION:=net
   CATEGORY:=Network
