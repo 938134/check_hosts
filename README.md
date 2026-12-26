@@ -77,8 +77,8 @@ sh rebind.sh /etc/AdGuardHome/dns_rebind_hosts.txt   # ADG 原生 rebind 文件
 
 ```bash
 apk -U add curl
-# 从 GitHub Release 下载 check-hosts_<ver>-1_all.apk 后:
-apk -U add check-hosts_*.apk
+# 从 GitHub Release 下载 check-hosts-<ver>-r1.apk 后:
+apk -U add check-hosts-*.apk
 uci show check_hosts        # 查看默认配置,可按需改
 /etc/init.d/check_hosts run # 立即手动跑一次(装包时已自动跑过)
 ```
