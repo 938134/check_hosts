@@ -1,108 +1,64 @@
-# CheckTMDB
+# check-hosts
 
-每日自动更新TMDB，themoviedb、thetvdb 国内可正常连接IP，解决DNS污染，供tinyMediaManager(TMM削刮器)、Kodi的刮削器、群晖VideoStation的海报墙、Plex Server的元数据代理、Emby Server元数据下载器、Infuse、Nplayer等正常削刮影片信息。
+定时探测被 SNI 拦截的域名（GitHub 域名族、TMDB、Telegram 等）在**你本地网络**真实可达的 IPv4，
+生成 DNS rebind 规则（`<IPv4> <FQDN>`），供 **AdGuard Home** 或任意 hosts 机制使用。
 
-## 一、前景
+## 为什么换个 DNS 不够
 
-自从我早两年使用了黑群NAS以后，下了好多的电影电视剧，发现电视端无法生成正常的海报墙。查找资料得知应该是 themoviedb.org、tmdb.org 无法正常访问，因为DNS受到了污染无法正确解析到TMDB的IP，故依葫芦画瓢写了一个python脚本，每日定时通过[dnschecker](https://dnschecker.org/)查询出最佳IP，并自动同步到路由器外挂hosts，可正常削刮。
+以 GitHub 为例：主域在 DNS 上有多条 A 记录轮询，池里混着可达与不可达 IP；而 GFW 又会在
+**SNI 层概率性拦截**（TCP 443 能建立，一发 `github.com` 的 SNI 就 RST）。两者叠加就表现为
+「一会通、一会不通」。本项目按**成功率**而非「单次最快」挑 IP，并**在本地生成规则**，
+不依赖被墙的下载通道。
 
-**本项目无需安装任何程序**
+## 工作原理
 
-通过修改本地、路由器 hosts 文件，即可正常削刮影片信息。
+1. 用 **DoH**（阿里 `223.5.5.5` / `doh.pub` / `alidns`）取该域名的完整 A 记录候选池，绕开被污染的本地 DNS
+2. 对每个候选 IP 用 `curl --resolve` 连测 `SCORES` 次真实 **HTTPS（443 + SNI）握手**
+3. 选**成功率最高**、同成功率下**总耗时最少**的 IP
+4. 某域名本轮无可达 IP 时**沿用上次结果**，避免规则被清空
+5. 输出**纯 IPv4**（GitHub 的 IPv6 段国内不可达，刻意屏蔽 AAAA）
 
-## 二、使用方法
+零依赖：仅需 POSIX sh + `curl`。
 
-### 2.1 手动方式
-
-#### 2.1.1 IPv4地址复制下面的内容
-
-```bash
-13.249.141.70               api.themoviedb.org
-13.32.205.37                api.tmdb.org
-108.159.227.27              www.themoviedb.org
-3.167.162.86                api.thetvdb.com
-148.113.196.166             webservice.fanart.tv
-149.154.166.110             api.telegram.org
-43.135.106.8                qyapi.weixin.qq.com
-13.249.141.112              slack.com
-151.101.192.223             pypi.org
-172.170.96.146              github.com
-140.82.112.10               codeload.github.com
-140.82.112.5                api.github.com
-185.199.110.133             raw.githubusercontent.com
-185.93.1.250                image.tmdb.org
-185.93.1.242                images.tmdb.org
-```
-
-该内容会自动定时更新， 数据更新时间：2026-12-26T12:49:29+08:00
-
-#### 2.1.2 IPv6地址复制下面的内容
+## 使用
 
 ```bash
-2600:9000:212f:4a00:c:174a:c400:93a1               api.themoviedb.org
-2600:9000:2015:4a00:10:fb02:4000:93a1              api.tmdb.org
-2600:9000:233d:6a00:e:5373:440:93a1                www.themoviedb.org
-2001:67c:4e8:f004::9                               api.telegram.org
-2a04:4e42:600::223                                 pypi.org
-2606:50c0:8002::154                                raw.githubusercontent.com
-2400:52e0:1a00::1068:1                             image.tmdb.org
-2400:52e0:1a00::1236:1                             images.tmdb.org
+sh rebind.sh [输出文件]   # 默认输出 ./hosts
 ```
 
-该内容会自动定时更新， 数据更新时间：2026-12-26T12:49:29+08:00
+域名清单维护在同目录 `domains.txt`（每行一个域名，`#` 为注释）；文件缺失时自动回退内置 GitHub 族。
 
-> [!NOTE]
-> 由于项目搭建在Github Aciton，延时数据获取于Github Action 虚拟主机网络环境，请自行测试可用性，建议使用本地网络环境自动设置。
+可调环境变量：`SCORES`（每个候选 IP 连测次数，默认 2）、`TM`（单次握手超时秒，默认 8）。
 
-#### 2.1.3 修改 hosts 文件
+## 喂给 AdGuard Home（iStoreOS / OpenWrt）
 
-hosts 文件在每个系统的位置不一，详情如下：
+```bash
+opkg update && opkg install curl
+mkdir -p /etc/AdGuardHome
+sh rebind.sh /etc/AdGuardHome/dns_rebind_hosts.txt   # ADG 原生 rebind 文件
+/etc/init.d/adguardhome restart
+```
 
-- Windows 系统：`C:\Windows\System32\drivers\etc\hosts`
-- Linux 系统：`/etc/hosts`
-- Mac（苹果电脑）系统：`/etc/hosts`
-- Android（安卓）系统：`/system/etc/hosts`
-- iPhone（iOS）系统：`/etc/hosts`
+`/etc/crontabs/root` 定期更新：
 
-修改方法，把第一步的内容复制到文本末尾：
+```cron
+0 6 * * * /bin/sh /etc/rebind.sh /etc/AdGuardHome/dns_rebind_hosts.txt >/dev/null 2>&1; /etc/init.d/adguardhome restart
+```
 
-1. Windows 使用记事本。
-2. Linux、Mac 使用 Root 权限：`sudo vi /etc/hosts`。
-3. iPhone、iPad 须越狱、Android 必须要 root。
+> ⚠️ 不要用 ADG 的「外部 rebind 列表 URL」指向 `raw.githubusercontent.com` —— 该域 SNI 全被拦，
+> ADG 自己也拉不到。本地生成 + 本地文件落地才是闭环。
 
-#### 2.1.4 激活生效
+## CI
 
-大部分情况下是直接生效，如未生效可尝试下面的办法，刷新 DNS：
+`.github/workflows/main.yml` 每小时运行一次，结果写入 `hosts` 并自动提交。
+注意：CI 跑在境外 VM，**其产物仅作展示/参考**，国内生效请以本机 `sh rebind.sh` 的输出为准。
 
-1. Windows：在 CMD 窗口输入：`ipconfig /flushdns`
+## 已知边界
 
-2. Linux 命令：`sudo nscd restart`，如报错则须安装：`sudo apt install nscd` 或 `sudo /etc/init.d/nscd restart`
+- 固定 IP 能消掉「命中被拦 IP」这半壁问题，成功率明显提升；
+- 但 GFW 拦截存在**时间窗口**，全拦时段即便固定 IP 也连不通。
+  需要接近 100% 稳定时，把 GitHub 域名族走**代理分流**（Clash / OpenClash / PassWall）。
 
-3. Mac 命令：`sudo killall -HUP mDNSResponder`
+## License
 
-**Tips：** 上述方法无效可以尝试重启机器。
-
-### 2.2 自动方式
-
-#### 2.2.1 安装 SwitchHosts
-
-GitHub 发行版：https://github.com/oldj/SwitchHosts/releases/latest
-
-#### 2.2.2 添加 hosts
-
-点击左上角“+”，并进行以下配置：
-
-- Hosts 类型：`远程`
-- Hosts 标题：任意
-- URL  `https://raw.githubusercontent.com/938134/check_hosts/refs/heads/main/hosts`
-- 自动刷新：`1 小时`
-
-#### 2.2.3 启用 hosts
-
-在左侧边栏启用 hosts，首次使用时软件会自动获取内容。如果无法连接到 GitHub，可以尝试用同样的方法添加 [GitHub520](https://github.com/521xueweihan/GitHub520) hosts。
-
-## 其他
-
-- [x] 自学薄弱编程基础，大部分代码基于AI辅助生成，此项目过程中，主要人为解决的是：通过 [dnschecker](https://dnschecker.org/) 提交时，通过计算出正确的udp参数，获取正确的csrftoken，携带正确的referer提交！
-- [x] README.md 及 部分代码 参考[GitHub520](https://github.com/521xueweihan/GitHub520)
-- [x] * 本项目仅在本机测试通过，如有问题欢迎提 [issues](https://github.com/cnwikee/CheckTMDB/issues/new)
+MIT. See [LICENSE](LICENSE).

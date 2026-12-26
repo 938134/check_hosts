@@ -16,24 +16,15 @@ jobs:
     - name: Checkout repo
       uses: actions/checkout@v4
 
-    - name: Setup Python & cache pip
-      uses: actions/setup-python@v5
-      with:
-        python-version: '3.11'
-        cache: 'pip'
-
-    - name: Install deps
-      run: |
-        pip install httpx tenacity cloudscraper
-
     - name: Generate hosts
-      run: python check_hosts.py
+      # 零依赖:仅用 POSIX sh + curl(ubuntu-latest 自带)
+      run: sh rebind.sh hosts
 
     - name: Commit & push
       run: |
         git config user.name 'github-actions[bot]'
         git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
         git pull --rebase origin main || true
-        git add README.md hosts
+        git add hosts
         git commit -m "Update hosts [skip ci]" || echo "No changes"
         git push
