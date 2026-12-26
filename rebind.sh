@@ -31,7 +31,7 @@ CN_PREFIXES="20.205.243. 20.247.166."
 
 # 域名清单:优先读 domains.txt,否则内置 GitHub 族兜底
 if [ -f "$BASE/domains.txt" ]; then
-    DOMAINS=$(grep -vE '^[[:space:]]*#|^[[:space:]]*$' "$BASE/domains.txt" | tr '\n' ' ')
+    DOMAINS=$(grep -vE '^[[:space:]]*#|^[[:space:]]*$' "$BASE/domains.txt" | tr -d '\r' | tr '\n' ' ')
 else
     DOMAINS="github.com api.github.com codeload.github.com raw.githubusercontent.com objects.githubusercontent.com gist.githubusercontent.com release-assets.githubusercontent.com avatars.githubusercontent.com camo.githubusercontent.com"
 fi
@@ -46,6 +46,18 @@ PROBE=$(mktemp -t ghreb.XXXXXX) || exit 1
 
 # ---------- 读取上一轮结果(回退用) ----------
 [ -f "$OUT" ] && grep -v '^#' "$OUT" 2>/dev/null | grep -v '^[[:space:]]*$' > "$KEEP"
+
+# ---------- 已知国内段(实测确证,直测补充) ----------
+# 境外 DoH 返回的池里不含国内段,故对确证域名直接补测国内段 IP,保证"国内段优先"有候选。
+# 这些 IP 均经境内多次实测 200/301 稳定可达(20.205.243.x 为 GitHub 中国节点段)。
+cn_for_domain() {
+    case "$1" in
+        github.com)        printf '%s' "20.205.243.166" ;;
+        api.github.com)    printf '%s' "20.205.243.168" ;;
+        codeload.github.com) printf '%s' "20.205.243.165" ;;
+        *)                 printf '%s' "" ;;
+    esac
+}
 
 # ---------- 解析域名 A 记录 ----------
 resolve_ips() {
@@ -104,6 +116,8 @@ echo "### 开始探测 (输出: $OUT, 每 IP 连测 $SCORES 次, 国内段优先
 for d in $DOMAINS; do
     : > "$PROBE"
     _cand=$(resolve_ips "$d")
+    _cn=$(cn_for_domain "$d")
+    [ -n "$_cn" ] && _cand="${_cand} ${_cn}"
     [ -z "$_cand" ] && echo "DNSFAIL $d (DoH 未取到 A 记录)"
     for ip in $_cand; do
         set -- $(probe "$d" "$ip")
