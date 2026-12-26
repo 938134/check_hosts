@@ -21,20 +21,6 @@ jobs:
       # 境外获取完整候选 IP 池,选 IP 时按 rebind.sh 内 CN_PREFIXES 国内段优先,产出国内可用的规则
       run: |
         sed -i 's/\r$//' rebind.sh 2>/dev/null || true
-        echo "=== DIAG ==="
-        echo "curl version: $(curl --version | head -1)"
-        J=$(curl -4 -s --max-time 10 "https://223.5.5.5/resolve?name=github.com&type=A")
-        echo "DoH json len=${#J}"
-        echo "DoH json: ${J:0:300}"
-        IP=$(printf '%s' "$J" | grep -oE '[0-9]{1,3}(\.[0-9]{1,3}){3}' | sort -u | head -3 | tr '\n' ' ')
-        echo "ips=[$IP]"
-        for i in $IP; do
-          echo "--- probe $i (bytes below) ---"
-          printf '[%s]' "$i" | od -c | head -2
-          R=$(curl -4 -s -o /dev/null --max-time 8 --resolve "github.com:443:$i" -w '%{http_code} %{time_total}' "https://github.com" 2>&1)
-          echo "R=[$R] exit=$?"
-        done
-        echo "=== END DIAG ==="
         sh rebind.sh hosts
 
     - name: Commit & push
