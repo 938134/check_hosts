@@ -1,0 +1,2 @@
+rebind.sh text eol=lf
+domains.txt text eol=lf
