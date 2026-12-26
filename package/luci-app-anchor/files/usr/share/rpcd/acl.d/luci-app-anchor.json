@@ -1,0 +1,11 @@
+{
+  "luci-app-anchor": {
+    "description": "Access to anchor UCI config",
+    "read": {
+      "uci": ["anchor"]
+    },
+    "write": {
+      "uci": ["anchor"]
+    }
+  }
+}

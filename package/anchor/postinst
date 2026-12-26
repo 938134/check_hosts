@@ -1,0 +1,8 @@
+#!/bin/sh
+# 安装后:建包自带输出目录 + 启用开机自启 + 按 UCI 注册 cron,并后台探测一次
+# apk 传参: $1 = 包名
+mkdir -p /usr/share/anchor 2>/dev/null
+/etc/init.d/anchor enable 2>/dev/null
+/etc/init.d/anchor start 2>/dev/null
+( /etc/init.d/anchor run >/dev/null 2>&1 ) &
+exit 0

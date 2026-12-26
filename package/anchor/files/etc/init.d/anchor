@@ -1,0 +1,62 @@
+#!/bin/sh /etc/rc.common
+# anchor — 定时探测 GFW-SNI 拦截域名,产出国内可用 DNS rebind 规则
+# 批次任务:init 按 UCI schedule 注册 crontab;run 执行探测并写实时日志
+# 与 AdGuard Home 无关;不常驻(USE_PROCD=0)
+
+START=95
+STOP=10
+USE_PROCD=0
+
+EXTRA_COMMANDS="run"
+EXTRA_HELP="  run  立即执行一次探测"
+
+PROG=/usr/bin/anchor
+
+uci_get() { uci -q get "$1" 2>/dev/null; }
+
+run() {
+	[ -d /usr/share/anchor ] || mkdir -p /usr/share/anchor
+	"$PROG" >/dev/null 2>&1 || true
+}
+
+# 按 UCI schedule 生成 crontab 行;manual 则不注册
+cron_expr() {
+	case "$(uci_get anchor.main.schedule)" in
+		6h)     printf '0 */6 * * *' ;;
+		12h)    printf '0 */12 * * *' ;;
+		daily)  printf '0 6 * * *' ;;
+		weekly) printf '0 6 * * 0' ;;
+		manual|'') printf '' ;;
+		*)      printf '0 */6 * * *' ;;
+	esac
+}
+
+setup_cron() {
+	_cron="/etc/crontabs/root"
+	mkdir -p /etc/crontabs
+	[ -f "$_cron" ] || : > "$_cron"
+	# 先清旧条目,避免改周期后残留
+	sed -i '/anchor run/d' "$_cron" 2>/dev/null || true
+	_expr=$(cron_expr)
+	if [ -n "$_expr" ]; then
+		echo "$_expr /etc/init.d/anchor run >/dev/null 2>&1" >> "$_cron"
+	fi
+	/etc/init.d/cron restart 2>/dev/null || true
+}
+
+start() {
+	setup_cron
+}
+
+stop() {
+	:
+}
+
+restart() {
+	stop
+	start
+}
+
+reload_service() {
+	start
+}

@@ -1,0 +1,13 @@
+{
+  "admin/services/anchor": {
+    "title": "Anchor · 锚定",
+    "order": 50,
+    "action": {
+      "type": "view",
+      "path": "anchor/status"
+    },
+    "depends": {
+      "acl": ["luci-app-anchor"]
+    }
+  }
+}

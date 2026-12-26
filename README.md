@@ -1,10 +1,10 @@
-# Anchor / 锚定（check-hosts）
+# Anchor / 锚定
 
 **境内出口 SNI 实测 + 国内段优先，把可达 IP 锚定进 hosts**：在**境内出口网络**（软路由 / iStoreOS / PVE / 任意境内 Linux）上，
 对 GFW SNI 层拦截的域名（GitHub 域名族、TMDB、Telegram、微信、豆瓣等）做 DoH 取池 + 真实
 HTTPS 握手，按**国内实测稳定段**优先选 IP，产出**国内可用**的 DNS rebind 规则（`<IPv4> <FQDN>`）。
 
-包本身**不依赖 AdGuard Home**：默认输出 `/usr/share/check-hosts/hosts`，怎么用由外部决定。
+包本身**不依赖 AdGuard Home**：默认输出 `/usr/share/anchor/hosts`，怎么用由外部决定。
 
 ## 为什么必须"境内跑"，不能靠境外 CI
 
@@ -36,14 +36,14 @@ GFW 在 **SNI 层概率性拦截**（TCP 443 能建立，一发 `github.com` 的
 ## 本地/裸机运行
 
 ```bash
-sh rebind.sh [输出文件]   # 默认输出 /usr/share/check-hosts/hosts
+sh rebind.sh [输出文件]   # 默认输出 /usr/share/anchor/hosts
 ```
 
 域名清单维护在同目录 `domains.txt`（每行一个域名，`#` 为注释）；缺失时自动回退内置 GitHub 族。
 可调环境变量：`SCORES`（每 IP 连测次数，默认 3）、`TM`（单次握手超时秒，默认 8）。
 
-实时日志：运行时逐行写 `/tmp/check_hosts.log`，状态写 `/tmp/check_hosts.status`
-（`running <done> <total>` / `done <ok> <total>`），可用 `CHECK_HOSTS_LOG` / `CHECK_HOSTS_STATUS` 覆盖。
+实时日志：运行时逐行写 `/tmp/anchor.log`，状态写 `/tmp/anchor.status`
+（`running <done> <total>` / `done <ok> <total>`），可用 `ANCHOR_LOG` / `ANCHOR_STATUS` 覆盖。
 
 ## 发布形态：iStoreOS / OpenWrt 包（apk / ipk）
 
@@ -56,21 +56,33 @@ sh rebind.sh [输出文件]   # 默认输出 /usr/share/check-hosts/hosts
 
 | 包 | 作用 |
 |---|---|
-| `check-hosts` | 探测脚本 `/usr/bin/check-hosts`、init `/etc/init.d/check_hosts`、UCI `/etc/config/check_hosts`；依赖仅 `curl` |
-| `luci-app-check-hosts` | LuCI 网页入口（Services ▸ Anchor · 锚定）：域名列表、运行周期、立即运行 + 实时日志；依赖 `+luci-base +check-hosts` |
+| `anchor` | 探测脚本 `/usr/bin/anchor`、init `/etc/init.d/anchor`、UCI `/etc/config/anchor`；依赖仅 `curl` |
+| `luci-app-anchor` | LuCI 网页入口（Services ▸ Anchor · 锚定）：域名列表、运行周期、立即运行 + 实时日志；依赖 `+luci-base +anchor` |
 
 UCI 只暴露两项：`schedule`（`6h` / `12h` / `daily` / `weekly` / `manual`）与 `domains` list。
 其余均为脚本内置默认逻辑：优先国内段、写 hosts 文件、无可达 IP 沿用上次、`scores=3`、`timeout=8s`、
-输出 `/usr/share/check-hosts/hosts`。
+输出 `/usr/share/anchor/hosts`。
 
 安装（25.12 软路由上）：
 
 ```bash
 apk -U add curl
-# 从 GitHub Release 下载 check-hosts-<ver>-r1.apk 与 luci-app-check-hosts-<ver>-r1.apk 后:
-apk -U add check-hosts-*.apk luci-app-check-hosts-*.apk
+# 从 GitHub Release 下载 anchor-<ver>-r1.apk 与 luci-app-anchor-<ver>-r1.apk 后:
+apk -U add anchor-*.apk luci-app-anchor-*.apk
 # 浏览器打开 http://10.10.10.1 → Services ▸ Anchor · 锚定
-/etc/init.d/check_hosts run   # 命令行等价操作(装包时已后台跑过一次)
+/etc/init.d/anchor run   # 命令行等价操作(装包时已后台跑过一次)
+```
+
+**从旧版 `check-hosts` / `luci-app-check-hosts` 迁移**：包名已改，`apk` 不会自动替换旧包，需先卸载并迁移配置：
+
+```bash
+cp /etc/config/check_hosts /etc/config/anchor
+sed -i 's/check_hosts/anchor/g; s/check-hosts/anchor/g' /etc/config/anchor
+mkdir -p /usr/share/anchor
+[ -f /usr/share/check-hosts/hosts ] && cp /usr/share/check-hosts/hosts /usr/share/anchor/hosts
+apk del check-hosts luci-app-check-hosts
+apk -U add anchor-*.apk luci-app-anchor-*.apk
+/etc/init.d/rpcd restart && /etc/init.d/uhttpd restart
 ```
 
 `rebind.sh` 裸脚本继续保留，供 PVE / 其他 Linux / 需要看细节的人使用。
@@ -80,7 +92,7 @@ apk -U add check-hosts-*.apk luci-app-check-hosts-*.apk
 若希望把产物接入 ADG，在**外部**做即可，例如：
 
 ```bash
-cp /usr/share/check-hosts/hosts /etc/AdGuardHome/dns_rebind_hosts.txt
+cp /usr/share/anchor/hosts /etc/AdGuardHome/dns_rebind_hosts.txt
 /etc/init.d/adguardhome restart
 ```
 

@@ -1,6 +1,6 @@
 name: build-ipk
 
-# 用官方 OpenWrt SDK 容器自动编译 Anchor (check-hosts) 的 apk。
+# 用官方 OpenWrt SDK 容器自动编译 Anchor (锚定) 的 apk。
 # 只在打 v* tag 或手动触发时构建,避免同一 commit 推 main + 推 tag 跑两遍。
 # 注意:这里只负责"编译打包",不负责生成 hosts —— hosts 必须由境内出口(软路由/PVE)跑
 # rebind.sh 生成,境外 CI 无法判定国内可达性(详见 README)。
@@ -20,7 +20,7 @@ jobs:
 
       # 同步最新 rebind.sh 到包内,保证 IPK 里的探测脚本永远是最新逻辑(单一来源)
       - name: Sync probe script into package
-        run: cp rebind.sh package/check-hosts/files/usr/bin/check-hosts
+        run: cp rebind.sh package/anchor/files/usr/bin/anchor
 
       # 用官方 OpenWrt SDK 容器编译;PKGARCH:=all(noarch),任意架构 SDK 均可,产物为 noarch。
       # 25.12 起 OpenWrt 已从 opkg 切到 apk,产物为 .apk;用 25.12 SDK 与用户路由版本一致。
@@ -28,7 +28,7 @@ jobs:
         uses: openwrt/gh-action-sdk@main
         env:
           ARCH: x86_64-openwrt-25.12
-          PACKAGES: check-hosts luci-app-check-hosts
+          PACKAGES: anchor luci-app-anchor
 
       - name: List built package
         run: |
@@ -39,12 +39,12 @@ jobs:
       - name: Upload package artifact
         uses: actions/upload-artifact@v4
         with:
-          name: check-hosts-package
+          name: anchor-package
           path: |
-            bin/packages/**/check-hosts-*.apk
-            bin/packages/**/check-hosts-*.ipk
-            bin/packages/**/luci-app-check-hosts-*.apk
-            bin/packages/**/luci-app-check-hosts-*.ipk
+            bin/packages/**/anchor-*.apk
+            bin/packages/**/anchor-*.ipk
+            bin/packages/**/luci-app-anchor-*.apk
+            bin/packages/**/luci-app-anchor-*.ipk
           if-no-files-found: error
 
       # 打 tag (v*) 时附加到 GitHub Release,供 apk/opkg 直装。
@@ -54,8 +54,8 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            bin/packages/**/check-hosts-*.apk
-            bin/packages/**/check-hosts-*.ipk
-            bin/packages/**/luci-app-check-hosts-*.apk
-            bin/packages/**/luci-app-check-hosts-*.ipk
+            bin/packages/**/anchor-*.apk
+            bin/packages/**/anchor-*.ipk
+            bin/packages/**/luci-app-anchor-*.apk
+            bin/packages/**/luci-app-anchor-*.ipk
           generate_release_notes: true

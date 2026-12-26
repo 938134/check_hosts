@@ -1,8 +1,0 @@
-#!/bin/sh
-# 安装后:建包自带输出目录 + 启用开机自启 + 按 UCI 注册 cron,并后台探测一次
-# apk 传参: $1 = 包名
-mkdir -p /usr/share/check-hosts 2>/dev/null
-/etc/init.d/check_hosts enable 2>/dev/null
-/etc/init.d/check_hosts start 2>/dev/null
-( /etc/init.d/check_hosts run >/dev/null 2>&1 ) &
-exit 0

@@ -1,0 +1,51 @@
+include $(TOPDIR)/rules.mk
+
+PKG_NAME:=anchor
+PKG_VERSION:=1.0.0
+PKG_RELEASE:=1
+PKG_LICENSE:=MIT
+PKG_MAINTAINER:=938134 <938134@users.noreply.github.com>
+
+include $(INCLUDE_DIR)/package.mk
+
+# 纯 files 包(无源码):必须置空,否则默认 Build/Compile 会在无 Makefile 的
+# PKG_BUILD_DIR 里跑 make 而报错(实测 CI 中 compile 0.2s 即失败)
+define Build/Compile
+endef
+
+define Package/anchor
+  SECTION:=net
+  CATEGORY:=Network
+  TITLE:=Anchor (锚定) - CN-reachable hosts via SNI probe
+  URL:=https://github.com/938134/check_hosts
+  DEPENDS:=+curl
+  PKGARCH:=all
+endef
+
+define Package/anchor/description
+	Probes SNI-blocked domains (GitHub family, TMDB, Telegram, WeChat, etc.)
+	from the local (CN) egress, prefers CN-stable IP segments and writes
+	DNS rebind rules (<IPv4> <FQDN>) to /usr/share/anchor/hosts.
+
+	Must run on a CN egress: overseas CI cannot decide which IP is
+	reachable inside CN and only yields unusable segments.
+
+	No dependency on AdGuard Home. Configurable via UCI
+	/etc/config/anchor (domains list and schedule). A cron entry is
+	installed on package install and removed on uninstall.
+endef
+
+define Package/anchor/conffiles
+/etc/config/anchor
+endef
+
+define Package/anchor/install
+	$(INSTALL_DIR) $(1)/usr/bin
+	$(INSTALL_BIN) ./files/usr/bin/anchor $(1)/usr/bin/anchor
+	$(INSTALL_DIR) $(1)/etc/init.d
+	$(INSTALL_BIN) ./files/etc/init.d/anchor $(1)/etc/init.d/anchor
+	$(INSTALL_DIR) $(1)/etc/config
+	$(INSTALL_DATA) ./files/etc/config/anchor $(1)/etc/config/anchor
+endef
+
+$(eval $(call BuildPackage,anchor))

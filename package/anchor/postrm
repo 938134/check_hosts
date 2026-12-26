@@ -1,0 +1,10 @@
+#!/bin/sh
+# 卸载:清 crontab 条目与开机自启链接、清临时日志;保留 /usr/share/anchor/hosts
+_cron="/etc/crontabs/root"
+if [ -f "$_cron" ]; then
+	sed -i '/anchor run/d' "$_cron" 2>/dev/null || true
+	/etc/init.d/cron restart 2>/dev/null || true
+fi
+/etc/init.d/anchor disable 2>/dev/null
+rm -f /etc/rc.d/S95anchor /tmp/anchor.log /tmp/anchor.status 2>/dev/null || true
+exit 0

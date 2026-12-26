@@ -1,4 +1,4 @@
-# check-hosts 输出样例 — 直接喂给 AdGuard Home「Rebind hosts」
+# anchor 输出样例 — 直接喂给 AdGuard Home「Rebind hosts」
 # 格式: <IPv4> <FQDN>    (仅 IPv4,IPv6 刻意屏蔽)
 # 说明: 这是示例 IP,请在你本地网络运行 sh rebind.sh 重新生成
 20.205.243.166               github.com
