@@ -1,0 +1,51 @@
+name: build-ipk
+
+# 用官方 OpenWrt SDK 容器自动编译 check-hosts 的 IPK。
+# 注意:这里只负责"编译打包",不负责生成 hosts —— hosts 必须由境内出口(软路由/PVE)跑
+# rebind.sh 生成,境外 CI 无法判定国内可达性(详见 README)。
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # 同步最新 rebind.sh 到包内,保证 IPK 里的探测脚本永远是最新逻辑(单一来源)
+      - name: Sync probe script into package
+        run: cp rebind.sh package/check-hosts/files/usr/bin/check-hosts
+
+      # 用官方 OpenWrt SDK 容器编译;PKGARCH:=all,任意架构 SDK 均可,产物为 all 架构
+      - name: Build IPK via OpenWrt SDK
+        uses: openwrt/gh-action-sdk@main
+        env:
+          ARCH: x86_64-openwrt-24.10
+          PACKAGES: check-hosts
+
+      - name: List built ipk
+        run: |
+          find bin -name '*.ipk' -print 2>/dev/null || true
+          echo "--- packages dir ---"
+          ls -la bin/packages/*/packages/ 2>/dev/null || true
+
+      - name: Upload IPK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: check-hosts-ipk
+          path: bin/packages/**/*.ipk
+          if-no-files-found: error
+
+      # 打 tag (v*) 时附加到 GitHub Release,供 opkg install 直装
+      - name: Attach ipk to release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: bin/packages/**/*.ipk
+          generate_release_notes: true

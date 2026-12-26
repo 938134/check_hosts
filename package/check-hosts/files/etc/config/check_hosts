@@ -1,0 +1,34 @@
+config check_hosts 'main'
+	option enabled '1'
+	# 装好/开机是否立即跑一次探测(首次生成 rebind 规则)
+	option run_on_boot '1'
+	# 输出:AdGuard Home 原生 DNS rebind 文件
+	option output '/etc/AdGuardHome/dns_rebind_hosts.txt'
+	# 每个候选 IP 连测次数(选稳定性,非单次最快)
+	option scores '2'
+	# 单次 HTTPS 握手超时(秒)
+	option timeout '8'
+	# 探测后是否重启 AdGuard Home 以加载新规则
+	option restart_adg '1'
+	# 是否注册 crontab 定时任务
+	option cron '1'
+	option cron_hour '6'
+	option cron_minute '0'
+
+	# 域名清单(与仓库 domains.txt 保持一致;可增删)
+	list domains 'api.themoviedb.org'
+	list domains 'api.tmdb.org'
+	list domains 'www.themoviedb.org'
+	list domains 'api.thetvdb.com'
+	list domains 'webservice.fanart.tv'
+	list domains 'api.telegram.org'
+	list domains 'qyapi.weixin.qq.com'
+	list domains 'frodo.douban.com'
+	list domains 'slack.com'
+	list domains 'pypi.org'
+	list domains 'github.com'
+	list domains 'codeload.github.com'
+	list domains 'api.github.com'
+	list domains 'raw.githubusercontent.com'
+	list domains 'image.tmdb.org'
+	list domains 'images.tmdb.org'

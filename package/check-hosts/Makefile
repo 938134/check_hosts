@@ -1,0 +1,46 @@
+include $(TOPDIR)/rules.mk
+
+PKG_NAME:=check-hosts
+PKG_VERSION:=1.0.0
+PKG_RELEASE:=1
+PKG_LICENSE:=MIT
+PKG_MAINTAINER:=938134 <938134@users.noreply.github.com>
+
+include $(INCLUDE_DIR)/package.mk
+
+define Package/check-hosts
+  SECTION:=net
+  CATEGORY:=Network
+  TITLE:=DNS rebind for GFW-SNI-blocked domains (CN-first)
+  URL:=https://github.com/938134/check_hosts
+  DEPENDS:=+curl
+  PKGARCH:=all
+endef
+
+define Package/check-hosts/description
+	Probes SNI-blocked domains (GitHub family, TMDB, Telegram, WeChat, etc.)
+	from the local (CN) egress, prefers CN-stable IP segments and writes
+	DNS rebind rules (<IPv4> <FQDN>) for AdGuard Home.
+
+	Must run on a CN egress: overseas CI cannot decide which IP is
+	reachable inside CN and only yields unusable segments.
+
+	Configurable via UCI /etc/config/check_hosts: domains list, output
+	path, probe scores, timeout. A cron entry is installed on package
+	install and removed on uninstall.
+endef
+
+define Package/check-hosts/conffiles
+/etc/config/check_hosts
+endef
+
+define Package/check-hosts/install
+	$(INSTALL_DIR) $(1)/usr/bin
+	$(INSTALL_BIN) ./files/usr/bin/check-hosts $(1)/usr/bin/check-hosts
+	$(INSTALL_DIR) $(1)/etc/init.d
+	$(INSTALL_BIN) ./files/etc/init.d/check_hosts $(1)/etc/init.d/check_hosts
+	$(INSTALL_DIR) $(1)/etc/config
+	$(INSTALL_DATA) ./files/etc/config/check_hosts $(1)/etc/config/check_hosts
+endef
+
+$(eval $(call BuildPackage,check-hosts))

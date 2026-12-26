@@ -1,2 +1,3 @@
-rebind.sh text eol=lf
-domains.txt text eol=lf
+# 所有文本文件统一 LF —— OpenWrt 包的 shell 脚本/UCI 配置/init 必须 LF,
+# CRLF 会让 curl URL 与域名带上 \r 导致探测全挂(历史坑)
+* text=auto eol=lf

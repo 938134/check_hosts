@@ -3,3 +3,6 @@
 hosts
 dns_rebind_hosts.txt
 *.out
+
+# CI/OpenWrt SDK 构建产物(IPK 由 Release 分发,不入库);锚定到仓库根,避免误伤 usr/bin
+/bin/

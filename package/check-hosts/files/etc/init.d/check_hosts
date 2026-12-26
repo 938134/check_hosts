@@ -1,0 +1,63 @@
+#!/bin/sh /etc/rc.common
+# check-hosts — 定时探测 GFW-SNI 拦截域名,产出国内可用 DNS rebind 规则
+# 批次任务:init 注册 crontab 定时执行 `check_hosts run`;run 完成探测并可选重启 ADG
+# 不常驻(USE_PROCD=0);无常驻进程,stop 仅保留 cron 逻辑
+
+START=95
+STOP=10
+USE_PROCD=0
+
+EXTRA_COMMANDS="run"
+EXTRA_HELP="  run  立即执行一次探测并(可选)重启 AdGuard Home"
+
+PROG=/usr/bin/check-hosts
+
+uci_get() { uci -q get "$1" 2>/dev/null; }
+
+is_enabled() {
+	[ "$(uci_get check_hosts.main.enabled)" = "1" ]
+}
+
+run() {
+	is_enabled || return 0
+	"$PROG" || true
+	# 启用 ADG 集成且 ADG 已装时,探测后重启加载新 rebind 规则
+	if [ "$(uci_get check_hosts.main.restart_adg)" = "1" ] && [ -x /etc/init.d/adguardhome ]; then
+		/etc/init.d/adguardhome restart
+	fi
+}
+
+setup_cron() {
+	is_enabled || return 0
+	[ "$(uci_get check_hosts.main.cron)" = "1" ] || return 0
+	_h="$(uci_get check_hosts.main.cron_hour)"; [ -n "$_h" ] || _h=6
+	_m="$(uci_get check_hosts.main.cron_minute)"; [ -n "$_m" ] || _m=0
+	_cron="/etc/crontabs/root"
+	mkdir -p /etc/crontabs
+	if ! grep -q "check_hosts run" "$_cron" 2>/dev/null; then
+		echo "$_m $_h * * * /etc/init.d/check_hosts run >/dev/null 2>&1" >> "$_cron"
+	fi
+	/etc/init.d/cron restart 2>/dev/null || true
+}
+
+start() {
+	setup_cron
+	# 装好/开机是否立即跑一次
+	if [ "$(uci_get check_hosts.main.run_on_boot)" = "1" ]; then
+		run
+	fi
+}
+
+stop() {
+	# 批次任务:无守护进程,cron 条目在卸载(postrm)时清理
+	:
+}
+
+restart() {
+	stop
+	start
+}
+
+reload_service() {
+	start
+}

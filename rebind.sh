@@ -5,12 +5,17 @@
 #
 # 背景:GitHub 等主域 DNS 多 A 记录轮询,池里混着可达/不可达 IP;GFW 在 SNI 层概率性拦截。
 #
-# 关键设计 —— "境外获取 + 国内段优先"
-#   脚本设计在 GitHub Actions(境外 VM)上跑:境外到 GitHub 全通,能拿到完整候选 IP 池。
-#   但"国内可用"境外判不出来,故选 IP 时优先命中 CN_PREFIXES 里"本地实测过、国内稳定可达"
-#   的 IP 段;若本轮没有国内段命中,才退回全局最佳。白名单在下方 CN_PREFIXES 维护。
+# 关键设计 —— "境内出口探测 + 国内段优先"
+#   脚本必须在境内出口网络(软路由/PVE/任意境内 Linux)上跑:哪个 IP 国内可用只有境内判得出。
+#   境外(CI)到 GitHub 全通但拿不到国内可达性,只会回落境外段(实测 140.82.x 国内 SNI 全拦)。
+#   故本项目不在境外 CI 跑,hosts 一律由境内出口生成,入库无意义。
+#   选 IP 时优先命中 CN_PREFIXES 里"本地实测过、国内稳定可达"的段;无命中才退全局最佳。
 #
-# 零依赖:仅需 POSIX sh + curl  (iStoreOS 部署: opkg install curl)
+# 双模式:
+#   UCI 模式 —— iStoreOS/OpenWrt 装包后读 /etc/config/check_hosts(域名/输出/次数/超时);
+#   文件模式 —— 无 UCI 时读同目录 domains.txt,参数走 $1 / $SCORES / $TM 环境变量。
+#
+# 零依赖:仅需 POSIX sh + curl  (busybox 兼容;iStoreOS 部署: opkg install curl)
 # 用法:  sh rebind.sh [输出文件]          # 默认输出 ./hosts
 # 说明:  域名清单读同目录 domains.txt;缺失时用内置 GitHub 族兜底
 # 回退:  域名本轮无可达 IP 时沿用上次结果,避免规则被清空
@@ -21,27 +26,46 @@ OUT="${1:-$BASE/hosts}"
 SCORES="${SCORES:-2}"        # 每个候选 IP 连测次数(选稳定性,非单次最快)
 TM="${TM:-8}"               # 单次握手超时(秒)
 
+# ---------- UCI 模式(iStoreOS/OpenWrt 装包后):读 /etc/config/check_hosts ----------
+# 有 UCI 就用 UCI(域名清单/output/scores/timeout),无 UCI 保持原有文件+环境变量行为。
+DOMAINS=""
+if [ -r /etc/config/check_hosts ] && command -v uci >/dev/null 2>&1; then
+    _i=0
+    while :; do
+        _d=$(uci -q get "check_hosts.main.domains[$_i]" 2>/dev/null)
+        [ -z "$_d" ] && break
+        DOMAINS="$DOMAINS$_d "
+        _i=$((_i + 1))
+    done
+    _o=$(uci -q get check_hosts.main.output 2>/dev/null); [ -n "$_o" ] && OUT="$_o"
+    _s=$(uci -q get check_hosts.main.scores  2>/dev/null); [ -n "$_s" ] && SCORES="$_s"
+    _t=$(uci -q get check_hosts.main.timeout 2>/dev/null); [ -n "$_t" ] && TM="$_t"
+fi
+
 # ---------- 国内已验证稳定段(本地实测确认,国内可稳定直连) ----------
-# 境外选 IP 时优先命中这些段,这是"产出国内可用"的关键。
+# 境内选 IP 时优先命中这些段,这是"产出国内可用"的关键。
 # 维护:在本机/路由跑一次实测,把新确认可达的段加进来;确认失效的段及时移除。
 # 注意:185.199.x(raw.githubusercontent.com 所在段)国内 SNI 全拦,刻意不纳入。
 # 140.82.112/113/114.x 实测国内 SNI 全拦,移除;20.6.7.x / 57.155.223.x 仅时段性可达,不纳入确证段。
 # 确证国内稳定可达:20.205.243.x(github.com/api/codeload 多次实测 200);20.247.166.x(端到端下载成功,时段性)。
 CN_PREFIXES="20.205.243. 20.247.166."
 
-# 域名清单:优先读 domains.txt,否则内置 GitHub 族兜底
-if [ -f "$BASE/domains.txt" ]; then
-    DOMAINS=$(grep -vE '^[[:space:]]*#|^[[:space:]]*$' "$BASE/domains.txt" | tr -d '\r' | tr '\n' ' ')
-else
-    DOMAINS="github.com api.github.com codeload.github.com raw.githubusercontent.com objects.githubusercontent.com gist.githubusercontent.com release-assets.githubusercontent.com avatars.githubusercontent.com camo.githubusercontent.com"
+# ---------- 域名清单:UCI 未提供则读同目录 domains.txt,再无则内置 GitHub 族兜底 ----------
+if [ -z "$DOMAINS" ]; then
+    if [ -f "$BASE/domains.txt" ]; then
+        DOMAINS=$(grep -vE '^[[:space:]]*#|^[[:space:]]*$' "$BASE/domains.txt" | tr -d '\r' | tr '\n' ' ')
+    else
+        DOMAINS="github.com api.github.com codeload.github.com raw.githubusercontent.com objects.githubusercontent.com gist.githubusercontent.com release-assets.githubusercontent.com avatars.githubusercontent.com camo.githubusercontent.com"
+    fi
 fi
 
 # DoH 端点(拿完整候选 IP 池,绕开被污染的本地 DNS)
 DOH_LIST="https://223.5.5.5/resolve https://doh.pub/dns-query https://dns.alidns.com/resolve"
 
-TMPF=$(mktemp -t ghreb.XXXXXX) || exit 1
-KEEP=$(mktemp -t ghreb.XXXXXX) || exit 1
-PROBE=$(mktemp -t ghreb.XXXXXX) || exit 1
+# ---------- 临时文件(busybox 无 -t,统一用 ${TMPDIR:-/tmp} 前缀,兼容 OpenWrt 与 Debian) ----------
+TMPF=$(mktemp "${TMPDIR:-/tmp}/ghreb.XXXXXX") || exit 1
+KEEP=$(mktemp "${TMPDIR:-/tmp}/ghreb.XXXXXX") || exit 1
+PROBE=$(mktemp "${TMPDIR:-/tmp}/ghreb.XXXXXX") || exit 1
 : > "$TMPF"
 
 # ---------- 读取上一轮结果(回退用) ----------

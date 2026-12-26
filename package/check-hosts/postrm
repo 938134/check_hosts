@@ -1,0 +1,10 @@
+#!/bin/sh
+# 卸载:清掉 crontab 条目与开机自启链接;保留已生成的 rebind 文件由用户自行决定
+_cron="/etc/crontabs/root"
+if [ -f "$_cron" ]; then
+	sed -i '/check_hosts run/d' "$_cron" 2>/dev/null || true
+	/etc/init.d/cron restart 2>/dev/null || true
+fi
+/etc/init.d/check_hosts disable 2>/dev/null
+rm -f /etc/rc.d/S95check_hosts 2>/dev/null || true
+exit 0
