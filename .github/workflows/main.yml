@@ -1,0 +1,31 @@
+name: Check Hosts
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 */1 * * *'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout repo
+      uses: actions/checkout@v4
+
+    - name: Generate hosts (domestic-first)
+      # 零依赖:仅用 POSIX sh + curl(ubuntu-latest 自带)
+      # 境外获取完整候选 IP 池,选 IP 时按 rebind.sh 内 CN_PREFIXES 国内段优先,产出国内可用的规则
+      run: sh rebind.sh hosts
+
+    - name: Commit & push
+      run: |
+        git config user.name 'github-actions[bot]'
+        git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+        git pull --rebase origin main || true
+        git add hosts
+        git commit -m "Update hosts [skip ci]" || echo "No changes"
+        git push
