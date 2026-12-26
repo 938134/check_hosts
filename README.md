@@ -1,14 +1,16 @@
 # check-hosts
 
-**境外获取 + 国内段优先**：定时在 **GitHub Actions（境外）** 上探测被 SNI 拦截的域名（GitHub 域名族、
-TMDB、Telegram 等）的完整候选 IP 池，选 IP 时**优先命中国内实测稳定段**，产出**国内可用**的
-DNS rebind 规则（`<IPv4> <FQDN>`），供 **AdGuard Home** 或任意 hosts 机制使用。
+**境内出口探测 + 国内段优先**：在**境内出口网络**（软路由 / iStoreOS / PVE / 任意境内 Linux）上，
+对 GFW SNI 层拦截的域名（GitHub 域名族、TMDB、Telegram、微信、豆瓣等）做 DoH 取池 + 真实
+HTTPS 握手，按**国内实测稳定段**优先选 IP，产出**国内可用**的 DNS rebind 规则（`<IPv4> <FQDN>`），
+供 **AdGuard Home** 或任意 hosts 机制使用。
 
-## 为什么"境外获取"+"国内段优先"
+## 为什么必须"境内跑"，不能靠境外 CI
 
-境外（GitHub CI）到 GitHub 全通，能拿到完整候选池；但**哪个 IP 国内可用，境外判不出来**——
-同一个 IP 境外通、国内可能被 GFW 拦。所以脚本选 IP 时优先命中 `CN_PREFIXES` 里
-"本地实测过、国内稳定可达"的段（如 `20.205.243.x`）。若本轮无国内段命中，才退回全局最佳。
+境外（GitHub Actions）到 GitHub 全通、能拿到完整候选池；但**哪个 IP 国内可用，境外判不出来**——
+同一个 IP 境外通、国内可能被 GFW 拦。境外 CI 只会回落全局最佳，产出的是**国内不可用的境外段 IP**：
+实测它自动提交过 `github.com→140.82.121.3`、`raw.githubusercontent.com→185.199.110.133`，
+这些段国内 SNI 全拦。**所以本项目已移除 GitHub CI，hosts 一律由境内出口网络生成，不入库。**
 
 GFW 在 **SNI 层概率性拦截**（TCP 443 能建立，一发 `github.com` 的 SNI 就 RST），加上主域 DNS
 多 A 记录轮询（池里混着可达/不可达 IP），表现为「一会通、一会不通」。本项目按**成功率**而非
@@ -24,17 +26,12 @@ GFW 在 **SNI 层概率性拦截**（TCP 443 能建立，一发 `github.com` 的
 
 零依赖：仅需 POSIX sh + `curl`。
 
-## 自动生成（GitHub CI）
-
-`.github/workflows/main.yml` 每小时跑 `sh rebind.sh hosts` 并自动 commit `hosts`。
-CI 在境外 VM 上**获取候选池 + 国内段优先选择**，产出即国内可用。
-
-> 直接下载使用：`https://raw.githubusercontent.com/<账号>/check_hosts/main/hosts`
-
 **维护国内段（重要）**：白名单在 `rebind.sh` 顶部 `CN_PREFIXES`。更新方法——在本地出口网络实测，
 确认新段可达就加、确认失效就移除。`185.199.x`（raw 域所在段）国内 SNI 全拦，刻意不纳入。
+另有 `cn_for_domain()`：对已知域名直接补测固定国内段（如 `github.com→20.205.243.166`），
+保证境外池无国内段命中时仍有国内候选。
 
-## 本地手动运行（可选）
+## 本地/裸机运行
 
 ```bash
 sh rebind.sh [输出文件]   # 默认输出 ./hosts
@@ -61,6 +58,13 @@ sh rebind.sh /etc/AdGuardHome/dns_rebind_hosts.txt   # ADG 原生 rebind 文件
 
 > ⚠️ 不要用 ADG 的「外部 rebind 列表 URL」指向 `raw.githubusercontent.com` —— 该域 SNI 全被拦，
 > ADG 自己也拉不到。本地生成 + 本地文件落地才是闭环。
+
+## 发布形态（规划中：iStoreOS IPK）
+
+iStoreOS 玩家可直接做成 **IPK**（AppCenter / `opkg install`），带 UCI 配置、procd 服务、
+`postinst` 装好自动探测一次 + 自动接线 ADG + 写 cron，比手工 scp + 手写 crontab 友好。
+裸脚本继续保留，供 PVE / 其他 Linux / 需要看细节的人使用。IPK 分架构
+（`x86_64` / `aarch64_cortex-a53` / `mipsel_24kc`），编译需 OpenWrt buildroot（Docker 最省事）。
 
 ## 已知边界
 

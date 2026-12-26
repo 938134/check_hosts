@@ -1,2 +1,5 @@
-# 仅忽略本地手工生成的临时产物;hosts 由 CI 生成并入库,不忽略
+# 本地探测生成的产物不入库 —— hosts 必须由境内出口网络运行 rebind.sh 生成,
+# 境外(CI)生成的都是国内不可用的境外段 IP,入库只会误导使用者
+hosts
+dns_rebind_hosts.txt
 *.out
