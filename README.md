@@ -59,12 +59,28 @@ sh rebind.sh /etc/AdGuardHome/dns_rebind_hosts.txt   # ADG 原生 rebind 文件
 > ⚠️ 不要用 ADG 的「外部 rebind 列表 URL」指向 `raw.githubusercontent.com` —— 该域 SNI 全被拦，
 > ADG 自己也拉不到。本地生成 + 本地文件落地才是闭环。
 
-## 发布形态（规划中：iStoreOS IPK）
+## 发布形态：iStoreOS / OpenWrt IPK 包
 
-iStoreOS 玩家可直接做成 **IPK**（AppCenter / `opkg install`），带 UCI 配置、procd 服务、
-`postinst` 装好自动探测一次 + 自动接线 ADG + 写 cron，比手工 scp + 手写 crontab 友好。
-裸脚本继续保留，供 PVE / 其他 Linux / 需要看细节的人使用。IPK 分架构
-（`x86_64` / `aarch64_cortex-a53` / `mipsel_24kc`），编译需 OpenWrt buildroot（Docker 最省事）。
+仓库带 `package/check-hosts`（OpenWrt 包，`PKGARCH=all` 纯 shell），**GitHub Actions 自动编译**：
+`.github/workflows/build-ipk.yml` 用官方 `openwrt/gh-action-sdk` SDK 容器出 `.ipk`，打 `v*` tag 时
+自动附加到 **GitHub Release**。CI 只负责打包，**不生成 hosts**（境内出口才可判国内可达性）。
+
+包内置：`/etc/config/check_hosts`（UCI：域名/输出/次数/超时/cron/ADG 集成）、
+`/etc/init.d/check_hosts`（装好注册 crontab + 立即探测一次）、`/usr/bin/check-hosts`（探测脚本）。
+依赖仅 `curl`（awk/sed/tr/sort/date 等走 busybox）。`PKGARCH=all`，同一 .ipk 通用于
+`x86_64` / `aarch64_cortex-a53` / `mipsel_24kc` 等全架构。
+
+安装（在软路由上）：
+
+```bash
+opkg update && opkg install curl
+# 从 GitHub Release 下载 check-hosts_<ver>-1_all.ipk 后:
+opkg install check-hosts_*.ipk
+uci show check_hosts        # 查看默认配置,可按需改
+/etc/init.d/check_hosts run # 立即手动跑一次(装包时已自动跑过)
+```
+
+`rebind.sh` 裸脚本继续保留，供 PVE / 其他 Linux / 需要看细节的人使用。
 
 ## 已知边界
 
